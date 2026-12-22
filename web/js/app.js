@@ -22,6 +22,7 @@
         fileInput: document.getElementById('csv-file-input'),
         dropPrimary: document.getElementById('drop-primary'),
         dropSecondary: document.getElementById('drop-secondary'),
+        loadingStatus: document.getElementById('loading-status'),
         fileMeta: document.getElementById('file-meta'),
         resetBtn: document.getElementById('reset-btn'),
         settingTitle: document.getElementById('setting-title'),
@@ -76,6 +77,21 @@
         el.alert.classList.add('hidden');
     }
 
+    function setLoading(isLoading) {
+        el.loadingStatus.classList.toggle('hidden', !isLoading);
+        el.validateBtn.disabled = isLoading;
+    }
+
+    function toColumnLetter(index) {
+        let n = index;
+        let label = '';
+        while (n >= 0) {
+            label = String.fromCharCode((n % 26) + 65) + label;
+            n = Math.floor(n / 26) - 1;
+        }
+        return label;
+    }
+
     function delimiterLabel(delim) {
         if (delim === ',') return 'koma (,)';
         if (delim === ';') return 'titik koma (;)';
@@ -95,7 +111,7 @@
         }
 
         return {
-            title: el.settingTitle.value.trim() || `Laporan Validasi — ${state.sourceFile}`,
+            title: el.settingTitle.value.trim() || `Laporan Validasi: ${state.sourceFile}`,
             source_file: state.sourceFile,
             delimiter: el.settingDelimiter.value === 'auto' ? state.detectedDelimiter : el.settingDelimiter.value,
             encoding: el.settingEncoding.value,
@@ -115,7 +131,7 @@
                 activeRules += count;
             }
         }
-        el.rulesSummary.textContent = `${activeCols} dari ${state.headers.length} kolom memiliki aturan (${activeRules} aturan aktif).`;
+        el.rulesSummary.textContent = `${activeCols} dari ${state.headers.length} kolom aktif (${activeRules} aturan diterapkan).`;
     }
 
     function parseAndLoadText(text, filename, presetRules = null, autoValidate = false) {
@@ -139,7 +155,6 @@
         parsed.headers.forEach((col) => {
             if (presetRules && presetRules[col]) {
                 nextRules[col] = Object.assign(rules.createEmptyRule(), presetRules[col]);
-                // Expand columns that already have advanced constraints so users can see them immediately
                 const r = nextRules[col];
                 if (
                     r.min !== '' ||
@@ -161,12 +176,12 @@
         el.dropzone.classList.add('loaded');
         el.dropPrimary.textContent = filename;
         el.dropSecondary.textContent = 'Klik atau seret file lain untuk mengganti dataset.';
-        el.fileMeta.textContent = `${parsed.rows.length} baris · ${parsed.headers.length} kolom · pemisah ${delimiterLabel(parsed.delimiter)}`;
+        el.fileMeta.textContent = `${parsed.rows.length} baris | ${parsed.headers.length} kolom | delimiter ${delimiterLabel(parsed.delimiter)}`;
         el.fileMeta.classList.remove('hidden');
         el.resetBtn.classList.remove('hidden');
 
         if (!el.settingTitle.value.trim()) {
-            el.settingTitle.value = `Laporan Validasi — ${filename}`;
+            el.settingTitle.value = `Laporan Validasi: ${filename}`;
         }
 
         el.rulesSection.classList.remove('hidden');
@@ -182,13 +197,38 @@
     function readSelectedFile(file) {
         if (!file) return;
         state.rawFile = file;
+        clearError();
+        setLoading(true);
         const reader = new FileReader();
-        reader.onerror = () => showError('Gagal membaca file dari perangkat.');
+        reader.onerror = () => {
+            setLoading(false);
+            showError('Gagal membaca file dari perangkat. Pastikan file tidak terkunci aplikasi lain.');
+        };
         reader.onload = () => {
-            el.settingTitle.value = `Laporan Validasi — ${file.name}`;
+            setLoading(false);
+            el.settingTitle.value = `Laporan Validasi: ${file.name}`;
             parseAndLoadText(String(reader.result || ''), file.name, null, false);
         };
         reader.readAsText(file, el.settingEncoding.value);
+    }
+
+    function validateRegexInline(pattern, inputEl, errorEl) {
+        if (pattern.trim() === '') {
+            inputEl.removeAttribute('aria-invalid');
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+            return;
+        }
+        try {
+            new RegExp(`^(?:${pattern})$`);
+            inputEl.removeAttribute('aria-invalid');
+            errorEl.textContent = '';
+            errorEl.classList.add('hidden');
+        } catch (err) {
+            inputEl.setAttribute('aria-invalid', 'true');
+            errorEl.textContent = `Pola regex tidak valid: ${err.message}`;
+            errorEl.classList.remove('hidden');
+        }
     }
 
     function renderRuleBuilder() {
@@ -213,7 +253,7 @@
             const main = document.createElement('div');
             main.className = 'rule-row-main';
 
-            // Column identity + enable checkbox
+            // Column identity with spreadsheet column-letter motif (A, B, C...)
             const identity = document.createElement('label');
             identity.className = 'col-identity';
             const enableCb = document.createElement('input');
@@ -225,6 +265,11 @@
                 rowEl.classList.toggle('disabled', !rule.enabled);
                 updateRulesSummary();
             });
+            const letter = document.createElement('span');
+            letter.className = 'col-letter';
+            letter.setAttribute('aria-hidden', 'true');
+            letter.textContent = toColumnLetter(index);
+
             const info = document.createElement('div');
             info.className = 'col-info';
             const nameSpan = document.createElement('span');
@@ -233,34 +278,42 @@
             const sampleSpan = document.createElement('span');
             sampleSpan.className = 'col-sample';
             sampleSpan.textContent = samplesPreview
-                ? `Contoh: ${samplesPreview}${emptyCount > 0 ? ` · ${emptyCount} kosong` : ''}`
+                ? `${samplesPreview}${emptyCount > 0 ? ` (${emptyCount} kosong)` : ''}`
                 : `Semua kosong (${emptyCount})`;
             info.append(nameSpan, sampleSpan);
-            identity.append(enableCb, info);
+            identity.append(enableCb, letter, info);
 
-            // Required checkbox
+            // Required toggle
             const reqLabel = document.createElement('label');
             reqLabel.className = 'inline-toggle';
             const reqCb = document.createElement('input');
             reqCb.type = 'checkbox';
             reqCb.checked = rule.required;
+            reqCb.setAttribute('aria-label', `Kolom ${col} wajib diisi`);
             reqCb.addEventListener('change', () => {
                 rule.required = reqCb.checked;
                 updateRulesSummary();
             });
-            reqLabel.append(reqCb, document.createTextNode('Wajib'));
+            const reqTxt = document.createElement('span');
+            reqTxt.className = 'inline-toggle-text';
+            reqTxt.textContent = 'Wajib diisi';
+            reqLabel.append(reqCb, reqTxt);
 
-            // Unique checkbox
+            // Unique toggle
             const uniqLabel = document.createElement('label');
             uniqLabel.className = 'inline-toggle';
             const uniqCb = document.createElement('input');
             uniqCb.type = 'checkbox';
             uniqCb.checked = rule.unique;
+            uniqCb.setAttribute('aria-label', `Kolom ${col} harus unik`);
             uniqCb.addEventListener('change', () => {
                 rule.unique = uniqCb.checked;
                 updateRulesSummary();
             });
-            uniqLabel.append(uniqCb, document.createTextNode('Unik'));
+            const uniqTxt = document.createElement('span');
+            uniqTxt.className = 'inline-toggle-text';
+            uniqTxt.textContent = 'Nilai unik';
+            uniqLabel.append(uniqCb, uniqTxt);
 
             // Type select
             const typeSelect = document.createElement('select');
@@ -288,7 +341,7 @@
             fmtSelect.className = 'rule-select';
             fmtSelect.setAttribute('aria-label', `Format untuk kolom ${col}`);
             [
-                ['', 'Format: Bebas'],
+                ['', 'Format bebas'],
                 ['email', 'Email'],
                 ['date', 'Tanggal (YYYY-MM-DD)'],
                 ['url', 'URL'],
@@ -308,7 +361,7 @@
             // Expand advanced button
             const expandBtn = document.createElement('button');
             expandBtn.type = 'button';
-            expandBtn.className = 'btn btn-outline expand-btn';
+            expandBtn.className = 'btn btn-outline';
             expandBtn.setAttribute('aria-expanded', String(isExpanded));
             expandBtn.setAttribute('aria-controls', `${safeId}-extra`);
             expandBtn.textContent = isExpanded ? 'Tutup' : 'Detail';
@@ -316,65 +369,83 @@
             main.append(identity, reqLabel, uniqLabel, typeSelect, fmtSelect, expandBtn);
             rowEl.appendChild(main);
 
-            // Extra constraints drawer (inline, zero modals)
+            // Inline extra constraints drawer
             const extra = document.createElement('div');
             extra.id = `${safeId}-extra`;
             extra.className = `rule-row-extra${isExpanded ? '' : ' hidden'}`;
 
-            const makeInput = (labelText, type, value, placeholder, onInput, mono = false) => {
+            const makeInput = (idSuffix, labelText, type, value, placeholder, onInput, mono = false) => {
                 const wrap = document.createElement('label');
                 wrap.className = 'field';
                 const lbl = document.createElement('span');
                 lbl.textContent = labelText;
                 const inp = document.createElement('input');
+                inp.id = `${safeId}-${idSuffix}`;
                 inp.type = type;
                 inp.className = `rule-input${mono ? ' mono' : ''}`;
                 inp.value = value;
                 inp.placeholder = placeholder;
                 if (type === 'number') inp.step = 'any';
                 inp.addEventListener('input', () => {
-                    onInput(inp.value);
+                    onInput(inp.value, inp);
                     updateRulesSummary();
                 });
                 wrap.append(lbl, inp);
-                return wrap;
+                return { wrap, inp };
             };
 
+            const minField = makeInput('min', 'Min Angka', 'number', rule.min, 'cth: 12', (v) => {
+                rule.min = v;
+            });
+            const maxField = makeInput('max', 'Max Angka', 'number', rule.max, 'cth: 99', (v) => {
+                rule.max = v;
+            });
+            const minLenField = makeInput('minlen', 'Min Panjang', 'number', rule.min_length, 'cth: 2', (v) => {
+                rule.min_length = v;
+            });
+            const maxLenField = makeInput('maxlen', 'Max Panjang', 'number', rule.max_length, 'cth: 80', (v) => {
+                rule.max_length = v;
+            });
+            const allowedField = makeInput(
+                'allowed',
+                'Daftar Diizinkan (pisahkan koma)',
+                'text',
+                Array.isArray(rule.allowed) ? rule.allowed.join(', ') : '',
+                'MLBB, Valorant, Futsal',
+                (v) => {
+                    rule.allowed = v
+                        .split(',')
+                        .map((s) => s.trim())
+                        .filter((s) => s !== '');
+                }
+            );
+
+            const regexErrEl = document.createElement('span');
+            regexErrEl.id = `${safeId}-regex-err`;
+            regexErrEl.className = 'field-error hidden';
+            const regexField = makeInput(
+                'regex',
+                'Regex (fullmatch)',
+                'text',
+                rule.regex,
+                '^BZ-\\d{3}$',
+                (v, inp) => {
+                    rule.regex = v;
+                    validateRegexInline(v, inp, regexErrEl);
+                },
+                true
+            );
+            regexField.inp.setAttribute('aria-describedby', regexErrEl.id);
+            regexField.wrap.appendChild(regexErrEl);
+            validateRegexInline(rule.regex, regexField.inp, regexErrEl);
+
             extra.append(
-                makeInput('Min Angka', 'number', rule.min, 'cth: 12', (v) => {
-                    rule.min = v;
-                }),
-                makeInput('Max Angka', 'number', rule.max, 'cth: 99', (v) => {
-                    rule.max = v;
-                }),
-                makeInput('Min Panjang', 'number', rule.min_length, 'cth: 2', (v) => {
-                    rule.min_length = v;
-                }),
-                makeInput('Max Panjang', 'number', rule.max_length, 'cth: 80', (v) => {
-                    rule.max_length = v;
-                }),
-                makeInput(
-                    'Daftar Diizinkan (pisahkan koma)',
-                    'text',
-                    Array.isArray(rule.allowed) ? rule.allowed.join(', ') : '',
-                    'MLBB, Valorant, Futsal',
-                    (v) => {
-                        rule.allowed = v
-                            .split(',')
-                            .map((s) => s.trim())
-                            .filter((s) => s !== '');
-                    }
-                ),
-                makeInput(
-                    'Regex (fullmatch)',
-                    'text',
-                    rule.regex,
-                    '^BZ-\\d{3}$',
-                    (v) => {
-                        rule.regex = v;
-                    },
-                    true
-                )
+                minField.wrap,
+                maxField.wrap,
+                minLenField.wrap,
+                maxLenField.wrap,
+                allowedField.wrap,
+                regexField.wrap
             );
 
             expandBtn.addEventListener('click', () => {
@@ -402,7 +473,7 @@
         state.lastConfig = config;
         state.lastResult = result;
 
-        el.resultsSubtitle.textContent = `Sumber: ${result.source_file} · ${result.generated_at}`;
+        el.resultsSubtitle.textContent = `${result.source_file} | ${result.generated_at}`;
         el.metricTotal.textContent = String(result.total_rows);
         el.metricValid.textContent = String(result.valid_count);
         el.metricInvalid.textContent = String(result.invalid_count);
@@ -415,7 +486,6 @@
         el.tabErrorsCount.textContent = String(result.error_count);
         el.tabCleanCount.textContent = String(result.valid_count);
 
-        // Populate rule filter options dynamically
         const uniqueRules = Array.from(new Set(result.issues.map((i) => i.rule))).sort();
         el.errorRuleFilter.innerHTML = '<option value="">Semua aturan</option>';
         uniqueRules.forEach((ruleName) => {
@@ -451,7 +521,7 @@
             const td = document.createElement('td');
             td.colSpan = 5;
             td.className = 'empty-cell ok';
-            td.textContent = 'Semua baris lolos validasi — tidak ditemukan error.';
+            td.textContent = 'Semua baris lolos validasi, tidak ditemukan error.';
             tr.appendChild(td);
             el.errorsTbody.appendChild(tr);
             return;
@@ -469,7 +539,7 @@
             const td = document.createElement('td');
             td.colSpan = 5;
             td.className = 'empty-cell';
-            td.textContent = 'Tidak ada error yang cocok dengan filter pencarian.';
+            td.textContent = 'Tidak ada error yang cocok dengan filter pencarian. Hapus kata kunci atau pilih Semua aturan.';
             tr.appendChild(td);
             el.errorsTbody.appendChild(tr);
             return;
@@ -533,7 +603,7 @@
             const td = document.createElement('td');
             td.colSpan = Math.max(1, result.headers.length);
             td.className = 'empty-cell';
-            td.textContent = 'Tidak ada baris valid untuk ditampilkan.';
+            td.textContent = 'Tinjau tab Daftar Error lalu sesuaikan data atau aturan.';
             tr.appendChild(td);
             el.cleanTbody.appendChild(tr);
             return;
@@ -641,8 +711,22 @@
         });
     }
 
+    function activateTab(tabBtn) {
+        const target = tabBtn.getAttribute('data-tab');
+        document.querySelectorAll('.tab[data-tab]').forEach((btn) => {
+            const active = btn.getAttribute('data-tab') === target;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', String(active));
+            btn.setAttribute('tabindex', active ? '0' : '-1');
+        });
+        document.querySelectorAll('.tab-panel').forEach((panel) => {
+            panel.classList.toggle('active', panel.id === `tab-panel-${target}`);
+        });
+    }
+
     function resetAll() {
         clearError();
+        setLoading(false);
         state.rawFile = null;
         state.rawText = '';
         state.sourceFile = '';
@@ -659,28 +743,21 @@
         el.settingEncoding.value = 'utf-8';
         el.settingStrict.checked = false;
         el.dropzone.classList.remove('loaded');
-        el.dropPrimary.textContent = 'Pilih file CSV atau seret ke sini';
-        el.dropSecondary.innerHTML =
-            'Mendukung pemisah koma (<code>,</code>), titik koma (<code>;</code> Excel Indonesia), tab, atau pipa (<code>|</code>).';
+        el.dropPrimary.textContent = 'Pilih file CSV atau seret ke area ini';
+        el.dropSecondary.textContent = 'Menerima format .csv, .tsv, atau .txt.';
         el.fileMeta.classList.add('hidden');
         el.resetBtn.classList.add('hidden');
         el.rulesSection.classList.add('hidden');
         el.resultsSection.classList.add('hidden');
     }
 
-    // Wire events
-    el.dropzone.addEventListener('click', () => el.fileInput.click());
-    el.dropzone.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            el.fileInput.click();
-        }
-    });
+    // Events
     el.fileInput.addEventListener('change', () => {
         if (el.fileInput.files && el.fileInput.files[0]) {
             readSelectedFile(el.fileInput.files[0]);
         }
     });
+
     ['dragenter', 'dragover'].forEach((evt) => {
         el.dropzone.addEventListener(evt, (event) => {
             event.preventDefault();
@@ -732,7 +809,7 @@
             state.columnRules[col] = rules.detectRuleForColumn(sampleVals);
         });
         renderRuleBuilder();
-        showToast('Aturan otomatis berhasil diperbarui.');
+        showToast('Aturan otomatis diperbarui.');
     });
 
     el.clearRulesBtn.addEventListener('click', () => {
@@ -749,17 +826,20 @@
     el.errorSearch.addEventListener('input', renderErrorsTable);
     el.errorRuleFilter.addEventListener('change', renderErrorsTable);
 
-    document.querySelectorAll('.tab[data-tab]').forEach((tabBtn) => {
-        tabBtn.addEventListener('click', () => {
-            const target = tabBtn.getAttribute('data-tab');
-            document.querySelectorAll('.tab[data-tab]').forEach((b) => {
-                const active = b.getAttribute('data-tab') === target;
-                b.classList.toggle('active', active);
-                b.setAttribute('aria-selected', String(active));
-            });
-            document.querySelectorAll('.tab-panel').forEach((panel) => {
-                panel.classList.toggle('active', panel.id === `tab-panel-${target}`);
-            });
+    const tabs = Array.from(document.querySelectorAll('.tab[data-tab]'));
+    tabs.forEach((tabBtn, idx) => {
+        tabBtn.addEventListener('click', () => activateTab(tabBtn));
+        tabBtn.addEventListener('keydown', (event) => {
+            let nextIdx = null;
+            if (event.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+            else if (event.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (event.key === 'Home') nextIdx = 0;
+            else if (event.key === 'End') nextIdx = tabs.length - 1;
+            if (nextIdx !== null) {
+                event.preventDefault();
+                activateTab(tabs[nextIdx]);
+                tabs[nextIdx].focus();
+            }
         });
     });
 
@@ -795,7 +875,7 @@
             await navigator.clipboard.writeText(yamlText);
             showToast('rules.yaml tersalin ke clipboard.');
         } catch {
-            showToast('Gagal menyalin otomatis. Gunakan tombol unduh rules.yaml.');
+            showToast('Gagal menyalin otomatis. Gunakan tombol Unduh rules.yaml.');
         }
     });
 })();
