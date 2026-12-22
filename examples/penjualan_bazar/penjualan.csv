@@ -1,0 +1,8 @@
+kode_transaksi,produk,qty,harga_satuan,metode_bayar,tanggal
+BZ-001,Es Teh Jumbo,4,5000,QRIS,2026-12-20
+BZ-002,Mie Goreng Spesial,2,12000,Tunai,2026-12-20
+BZ-003,Risol Mayo,dua,3500,QRIS,2026-12-20
+BZ-004,Dimsum Ayam,3,-5000,Tunai,2026-12-21
+BZ-001,Kopi Susu,1,10000,Transfer,2026-12-21
+BZ-006,Roti Bakar,2,8000,QRIS,21-12-2026
+BZ-007,Es Jeruk,5,6000,Tunai,2026-12-21

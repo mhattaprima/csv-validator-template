@@ -1,0 +1,34 @@
+title: Laporan Validasi Pendaftaran Turnamen
+file: peserta.csv
+output_dir: ../../output/peserta_turnamen
+delimiter: ","
+encoding: utf-8-sig
+strict_columns: false
+
+rules:
+  nama:
+    required: true
+    min_length: 2
+    max_length: 80
+  email:
+    required: true
+    format: email
+    unique: true
+  umur:
+    required: true
+    type: integer
+    min: 12
+    max: 25
+  kategori:
+    required: true
+    allowed:
+      - MLBB
+      - Valorant
+      - Futsal
+      - Badminton
+  no_hp:
+    required: false
+    format: phone
+  tanggal_daftar:
+    required: true
+    format: date
