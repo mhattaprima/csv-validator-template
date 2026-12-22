@@ -1,0 +1,28 @@
+title: Laporan Validasi Penjualan Bazar Kelas
+file: penjualan.csv
+output_dir: ../../output/penjualan_bazar
+
+rules:
+  kode_transaksi:
+    required: true
+    unique: true
+    regex: "^BZ-\\d{3}$"
+  produk:
+    required: true
+  qty:
+    required: true
+    type: integer
+    min: 1
+    max: 100
+  harga_satuan:
+    required: true
+    type: float
+    min: 500
+  metode_bayar:
+    required: true
+    allowed:
+      - QRIS
+      - Tunai
+  tanggal:
+    required: true
+    format: date
