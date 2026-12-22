@@ -34,7 +34,7 @@ Saat bekerja dengan data tabel dari **Google Forms, Excel, Google Sheets, atau e
 
 ## Output yang Dihasilkan Otomatis
 
-Setiap kali validator dijalankan, 4 file otomatis dibuat di dalam folder output:
+Setiap kali validator dijalankan (baik lewat CLI Python maupun **Web UI** di folder `web/`), 4 file otomatis dibuat:
 
 | File Output | Isi & Kegunaan |
 | :--- | :--- |
@@ -42,6 +42,25 @@ Setiap kali validator dijalankan, 4 file otomatis dibuat di dalam folder output:
 | **`errors.csv`** | Daftar lengkap seluruh kesalahan per sel dengan kolom `row_number`, `column`, `rule`, `value`, dan `message`. |
 | **`summary.json`** | Ringkasan statistik dan seluruh daftar error dalam format JSON — mudah dipakai ulang oleh script, bot, atau API lain. |
 | **`report.html`** | Dashboard laporan visual **standalone** (tanpa internet/server) berisi kartu KPI, *progress bar* kelolosan, statistik kolom (`min`/`max`/`avg` untuk angka, grafik bar untuk kategori), dan **tabel error dengan pencarian langsung (JavaScript)**. |
+
+---
+
+## Versi Website (Web UI — JavaScript)
+
+Tidak ingin mengetik YAML manual? Buka versi **Web UI** yang berjalan 100% di browser (tanpa server dan tanpa mengunggah file CSV ke internet):
+
+- **Cara lokal paling cepat:** buka langsung file **`web/index.html`** di browser (Chrome/Edge/Firefox).
+- **Atau lewat server lokal:**
+  ```bash
+  python -m http.server 8000 --directory web
+  ```
+  lalu buka `http://localhost:8000`.
+- **Fitur Web UI:**
+  1. Drag & drop atau pilih file CSV (mendukung auto-detect `,`, `;`, tab, `|`, plus pilihan encoding `UTF-8` & `Windows-1252`).
+  2. Tersedia tombol **`Contoh Turnamen`** & **`Contoh Bazar`** untuk langsung mencoba tanpa menyiapkan file.
+  3. **Form aturan interaktif per kolom** (`Wajib`, `Unik`, `Tipe`, `Format`, `Min/Max`, `Min/Max Panjang`, `Daftar Diizinkan`, `Regex`) lengkap dengan tombol **Deteksi Otomatis**.
+  4. **Tombol unduh langsung** untuk **`clean.csv`**, **`errors.csv`**, **`summary.json`**, **`report.html`**, dan **`rules.yaml`** (bisa langsung dipakai di Python CLI!).
+  5. Tab inspeksi: **Daftar Error** (dengan pencarian & filter aturan), **Data Bersih**, **Ringkasan Kolom**, dan **Preview `rules.yaml`**.
 
 ---
 
@@ -244,6 +263,10 @@ csv-validator-template/
 │   │   └── html_exporter.py        # Export report.html (XSS-safe + JS filter)
 │   └── cli.py                      # Entrypoint CLI (argparse)
 ├── tests/                          # Unit & integration tests (pytest)
+├── web/                            # Web UI client-side (HTML, CSS & Vanilla JS)
+│   ├── index.html                  # Halaman utama workbench
+│   ├── styles.css                  # Styling responsif
+│   └── js/                         # Modul parser, rules, analyzer, engine, exporters, samples, app
 ├── main.py                         # Launcher script praktis
 ├── pyproject.toml                  # Konfigurasi paket, pytest & Ruff
 ├── requirements.txt                # Dependency runtime (PyYAML)
@@ -317,6 +340,7 @@ pytest -v
 - [x] **Tahap 4:** CSV reader aman (UTF-8/BOM), validation engine & dataset analyzer
 - [x] **Tahap 5:** Exporter CSV/JSON/HTML + CLI `main.py`
 - [x] **Tahap 6:** Contoh dataset siap pakai, unit/integration test (`pytest`), GitHub Actions CI & README final
+- [x] **Tahap 7:** Web UI client-side (HTML, CSS & Vanilla JS) dengan form aturan interaktif & download semua hasil
 
 ## Lisensi
 
