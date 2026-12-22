@@ -87,7 +87,7 @@
         const validRate = totalRows === 0 ? 100.0 : Math.round((validCount / totalRows) * 1000) / 10;
 
         return {
-            title: config.title || `Laporan Validasi — ${config.source_file || 'data.csv'}`,
+            title: config.title || `Laporan Validasi: ${config.source_file || 'data.csv'}`,
             source_file: config.source_file || 'data.csv',
             generated_at: formatUtcNow(),
             headers,
