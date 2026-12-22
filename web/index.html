@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CSV Validator &amp; Auto-Report</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <path d="M3 9h18"/>
+                        <path d="M9 21V9"/>
+                        <path d="m13 15 2 2 4-4"/>
+                    </svg>
+                </span>
+                <span class="brand-name">CSV Validator</span>
+            </div>
+
+            <div class="topbar-actions">
+                <button type="button" class="btn btn-ghost" data-load-sample="peserta_turnamen">
+                    Contoh Turnamen
+                </button>
+                <button type="button" class="btn btn-ghost" data-load-sample="penjualan_bazar">
+                    Contoh Bazar
+                </button>
+                <button type="button" id="reset-btn" class="btn btn-outline hidden">
+                    Reset
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="shell">
+        <div class="page-head">
+            <h1>Validasi file CSV dan unduh laporan bersih</h1>
+            <p class="page-desc">
+                Unggah CSV, atur aturan per kolom lewat form di bawah, lalu unduh
+                <code>clean.csv</code>, <code>errors.csv</code>, <code>summary.json</code>,
+                <code>report.html</code>, atau <code>rules.yaml</code>.
+                Semua diproses langsung di browser — file tidak dikirim ke server mana pun.
+            </p>
+        </div>
+
+        <div id="alert-banner" class="alert hidden" role="alert"></div>
+
+        <!-- Panel 1: Upload & CSV settings -->
+        <section class="panel" aria-labelledby="upload-heading">
+            <div class="panel-head">
+                <h2 id="upload-heading">File CSV &amp; Pengaturan Baca</h2>
+                <span id="file-meta" class="meta-text hidden"></span>
+            </div>
+
+            <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Pilih atau seret file CSV">
+                <input id="csv-file-input" type="file" accept=".csv,.tsv,.txt,text/csv" hidden>
+                <svg class="drop-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <div class="drop-copy">
+                    <strong id="drop-primary">Pilih file CSV atau seret ke sini</strong>
+                    <span id="drop-secondary">Mendukung pemisah koma (<code>,</code>), titik koma (<code>;</code> Excel Indonesia), tab, atau pipa (<code>|</code>).</span>
+                </div>
+            </div>
+
+            <div class="settings-grid">
+                <label class="field">
+                    <span>Judul Laporan</span>
+                    <input id="setting-title" type="text" placeholder="Contoh: Validasi Data Peserta">
+                </label>
+
+                <label class="field">
+                    <span>Delimiter</span>
+                    <select id="setting-delimiter">
+                        <option value="auto">Deteksi otomatis</option>
+                        <option value=",">Koma (,)</option>
+                        <option value=";">Titik koma (;)</option>
+                        <option value="&#9;">Tab (\t)</option>
+                        <option value="|">Pipa (|)</option>
+                    </select>
+                </label>
+
+                <label class="field">
+                    <span>Encoding</span>
+                    <select id="setting-encoding">
+                        <option value="utf-8">UTF-8 (Standar / Sheets)</option>
+                        <option value="windows-1252">Windows-1252 (Excel lama)</option>
+                    </select>
+                </label>
+
+                <label class="check-field">
+                    <input id="setting-strict" type="checkbox">
+                    <span>Ketat: tandai kolom di luar daftar aturan sebagai error</span>
+                </label>
+            </div>
+        </section>
+
+        <!-- Panel 2: Dynamic Rule Builder -->
+        <section id="rules-section" class="panel hidden" aria-labelledby="rules-heading">
+            <div class="panel-head">
+                <div>
+                    <h2 id="rules-heading">Aturan Validasi per Kolom</h2>
+                    <p class="panel-sub">Sel kosong dilewati oleh semua aturan kecuali <strong>Wajib</strong>.</p>
+                </div>
+                <div class="panel-tools">
+                    <button type="button" id="autodetect-btn" class="btn btn-outline">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+                        </svg>
+                        Deteksi Otomatis
+                    </button>
+                    <button type="button" id="clear-rules-btn" class="btn btn-ghost">
+                        Kosongkan Aturan
+                    </button>
+                </div>
+            </div>
+
+            <div id="rules-list" class="rules-list"></div>
+
+            <div class="action-bar">
+                <span id="rules-summary" class="meta-text"></span>
+                <button type="button" id="validate-btn" class="btn btn-primary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                        <polyline points="22 4 12 14.01 9 11.01"/>
+                    </svg>
+                    Jalankan Validasi
+                </button>
+            </div>
+        </section>
+
+        <!-- Panel 3: Results & Downloads -->
+        <section id="results-section" class="panel hidden" aria-labelledby="results-heading">
+            <div class="panel-head">
+                <div>
+                    <h2 id="results-heading">Hasil Validasi &amp; File Unduhan</h2>
+                    <p id="results-subtitle" class="panel-sub"></p>
+                </div>
+            </div>
+
+            <div class="metrics-strip">
+                <div class="metric">
+                    <span>Total Baris</span>
+                    <strong id="metric-total">0</strong>
+                </div>
+                <div class="metric metric-ok">
+                    <span>Baris Valid</span>
+                    <strong id="metric-valid">0</strong>
+                </div>
+                <div class="metric metric-bad">
+                    <span>Baris Bermasalah</span>
+                    <strong id="metric-invalid">0</strong>
+                </div>
+                <div class="metric metric-warn">
+                    <span>Total Error Sel</span>
+                    <strong id="metric-errors">0</strong>
+                </div>
+                <div class="metric metric-rate">
+                    <div class="rate-row">
+                        <span>Kelolosan</span>
+                        <strong id="metric-rate">0%</strong>
+                    </div>
+                    <div class="progress-track">
+                        <div id="metric-rate-bar" class="progress-fill" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="download-strip" aria-label="Unduh file hasil">
+                <button type="button" class="btn btn-download btn-download-primary" data-download="clean">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    clean.csv <span id="dl-clean-count" class="btn-badge">0</span>
+                </button>
+                <button type="button" class="btn btn-download" data-download="errors">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    errors.csv <span id="dl-errors-count" class="btn-badge">0</span>
+                </button>
+                <button type="button" class="btn btn-download" data-download="json">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    summary.json
+                </button>
+                <button type="button" class="btn btn-download" data-download="html">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    report.html
+                </button>
+                <button type="button" class="btn btn-download" data-download="yaml">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+                    </svg>
+                    rules.yaml
+                </button>
+            </div>
+
+            <div class="tabs" role="tablist" aria-label="Inspeksi hasil">
+                <button type="button" role="tab" class="tab active" aria-selected="true" data-tab="errors">
+                    Daftar Error (<span id="tab-errors-count">0</span>)
+                </button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="clean">
+                    Data Bersih (<span id="tab-clean-count">0</span>)
+                </button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="summary">
+                    Ringkasan Kolom
+                </button>
+                <button type="button" role="tab" class="tab" aria-selected="false" data-tab="yaml">
+                    Preview rules.yaml
+                </button>
+            </div>
+
+            <div id="tab-panel-errors" class="tab-panel active" role="tabpanel">
+                <div class="table-toolbar">
+                    <input id="error-search" type="search" placeholder="Cari baris, kolom, aturan, atau pesan...">
+                    <select id="error-rule-filter" aria-label="Filter berdasarkan aturan">
+                        <option value="">Semua aturan</option>
+                    </select>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Baris</th>
+                                <th>Kolom</th>
+                                <th>Aturan</th>
+                                <th>Nilai</th>
+                                <th>Keterangan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="errors-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-panel-clean" class="tab-panel" role="tabpanel">
+                <p id="clean-note" class="table-note"></p>
+                <div class="table-wrap">
+                    <table>
+                        <thead id="clean-thead"></thead>
+                        <tbody id="clean-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="tab-panel-summary" class="tab-panel" role="tabpanel">
+                <div id="summary-grid" class="summary-grid"></div>
+            </div>
+
+            <div id="tab-panel-yaml" class="tab-panel" role="tabpanel">
+                <div class="yaml-toolbar">
+                    <span class="meta-text">Cocok langsung dengan Python CLI: <code>python main.py --config rules.yaml</code></span>
+                    <button type="button" id="copy-yaml-btn" class="btn btn-outline">Salin YAML</button>
+                </div>
+                <pre id="yaml-preview" class="code-box"></pre>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        CSV Validator &amp; Auto-Report Template &middot; Pure client-side HTML, CSS &amp; JavaScript
+    </footer>
+
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <script src="js/parser.js"></script>
+    <script src="js/rules.js"></script>
+    <script src="js/analyzer.js"></script>
+    <script src="js/engine.js"></script>
+    <script src="js/exporters.js"></script>
+    <script src="js/samples.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
