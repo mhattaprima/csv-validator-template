@@ -1,8 +1,11 @@
 # CSV Validator & Auto-Report Template
 
 ![CI](https://github.com/mhattaprima/csv-validator-template/actions/workflows/ci.yml/badge.svg)
+![Pages](https://github.com/mhattaprima/csv-validator-template/actions/workflows/pages.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
+
+**Demo Live Web UI:** https://mhattaprima.github.io/csv-validator-template/
 
 Template Python ringan yang dirancang sebagai **GitHub Template Repository** untuk **memeriksa kualitas file CSV secara otomatis** hanya lewat 1 file konfigurasi (`rules.yaml`), lalu menghasilkan **data bersih** dan **laporan visual HTML** tanpa perlu menulis ulang kode validasi dari nol.
 
@@ -49,6 +52,7 @@ Setiap kali validator dijalankan (baik lewat CLI Python maupun **Web UI** di fol
 
 Tidak ingin mengetik YAML manual? Buka versi **Web UI** yang berjalan 100% di browser (tanpa server dan tanpa mengunggah file CSV ke internet):
 
+- **Demo online (GitHub Pages):** https://mhattaprima.github.io/csv-validator-template/
 - **Cara lokal paling cepat:** buka langsung file **`web/index.html`** di browser (Chrome/Edge/Firefox).
 - **Atau lewat server lokal:**
   ```bash
