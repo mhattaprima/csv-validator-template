@@ -11,7 +11,7 @@ Dibangun dengan prinsip **SOLID** dan tanpa dependensi berat (`PyYAML` + standar
 ## Roadmap Pengerjaan
 
 - [x] **Tahap 1:** Kerangka proyek Python, `pyproject.toml`, lisensi & struktur SOLID
-- [ ] **Tahap 2:** Model data (`dataclasses`) & YAML config loader
+- [x] **Tahap 2:** Model data (`dataclasses`) & YAML config loader
 - [ ] **Tahap 3:** Engine aturan validasi modular (`ValidationRule`, built-in rules & `RuleRegistry`)
 - [ ] **Tahap 4:** CSV reader aman (UTF-8/BOM), validation engine & dataset analyzer
 - [ ] **Tahap 5:** Exporter CSV/JSON/HTML + CLI `main.py`
