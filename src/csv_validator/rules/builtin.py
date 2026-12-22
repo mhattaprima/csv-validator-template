@@ -38,7 +38,8 @@ class TypeRule(ValidationRule):
 
     def __init__(self, expected_type: str) -> None:
         normalized = str(expected_type).strip().lower()
-        if normalized not in {"integer", "int", "float", "number", "boolean", "bool", "string", "str"}:
+        allowed_types = {"integer", "int", "float", "number", "boolean", "bool", "string", "str"}
+        if normalized not in allowed_types:
             raise ValueError(f"Tipe data tidak dikenal pada rule 'type': '{expected_type}'.")
         self.expected_type = normalized
 

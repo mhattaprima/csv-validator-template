@@ -12,7 +12,9 @@ class RuleContext:
     def __init__(self) -> None:
         self._seen: dict[str, dict[str, int]] = defaultdict(dict)
 
-    def register_and_find_duplicate(self, column: str, normalized_value: str, row_number: int) -> int | None:
+    def register_and_find_duplicate(
+        self, column: str, normalized_value: str, row_number: int
+    ) -> int | None:
         """Record a normalized value and return the first row number if already seen."""
         seen_in_col = self._seen[column]
         if normalized_value in seen_in_col:
